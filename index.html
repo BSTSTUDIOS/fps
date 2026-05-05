@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>NEXON.X FPS</title>
+  <style>
+    body { margin: 0; overflow: hidden; background: black; }
+    canvas { display: block; }
+
+    #ui {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      color: white;
+      font-family: Arial;
+      z-index: 10;
+    }
+
+    #shootBtn {
+      position: absolute;
+      bottom: 20px;
+      right: 20px;
+      padding: 20px;
+      z-index: 10;
+    }
+
+    #joystick {
+      position: absolute;
+      bottom: 20px;
+      left: 20px;
+      width: 120px;
+      height: 120px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.1);
+      z-index: 10;
+    }
+  </style>
+</head>
+<body>
+
+<div id="ui">NEXON.X FPS</div>
+<button id="shootBtn">SHOOT 🔫</button>
+<div id="joystick"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+
+<script>
+
+// ---------------- SCENE ----------------
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x111111);
+
+const camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
+
+const renderer = new THREE.WebGLRenderer();
+renderer.setSize(window.innerWidth, window.innerHeight);
+document.body.appendChild(renderer.domElement);
+
+// ---------------- PLAYER ----------------
+camera.position.set(0, 2, 5);
+
+// ---------------- FLOOR ----------------
+const floor = new THREE.Mesh(
+  new THREE.PlaneGeometry(100, 100),
+  new THREE.MeshBasicMaterial({color: 0x333333})
+);
+floor.rotation.x = -Math.PI/2;
+scene.add(floor);
+
+// ---------------- ENEMIES ----------------
+let enemies = [];
+
+function spawnEnemy(x,z,name){
+  const mesh = new THREE.Mesh(
+    new THREE.BoxGeometry(1,2,1),
+    new THREE.MeshBasicMaterial({color: 0xff0000})
+  );
+
+  mesh.position.set(x,1,z);
+  mesh.name = name;
+
+  scene.add(mesh);
+  enemies.push(mesh);
+}
+
+// AI enemies
+spawnEnemy(3,0,"NoobKing");
+spawnEnemy(-3,0,"GhostX");
+spawnEnemy(0,-6,"AimBot");
+
+// ---------------- MOVEMENT ----------------
+let keys = {};
+
+document.addEventListener("keydown",(e)=>{
+  keys[e.key] = true;
+});
+
+document.addEventListener("keyup",(e)=>{
+  keys[e.key] = false;
+});
+
+// WASD + SPACE JUMP
+let velocityY = 0;
+let isGrounded = true;
+
+function move(){
+  if(keys["w"]) camera.position.z -= 0.15;
+  if(keys["s"]) camera.position.z += 0.15;
+  if(keys["a"]) camera.position.x -= 0.15;
+  if(keys["d"]) camera.position.x += 0.15;
+
+  // jump
+  if(keys[" "] && isGrounded){
+    velocityY = 0.2;
+    isGrounded = false;
+  }
+
+  camera.position.y += velocityY;
+  velocityY -= 0.01;
+
+  if(camera.position.y <= 2){
+    camera.position.y = 2;
+    isGrounded = true;
+  }
+}
+
+// ---------------- SHOOT SYSTEM ----------------
+function shoot(){
+  let target = null;
+  let minDist = 3;
+
+  enemies.forEach(e=>{
+    let dist = e.position.distanceTo(camera.position);
+    if(dist < minDist){
+      target = e;
+      minDist = dist;
+    }
+  });
+
+  if(target){
+    scene.remove(target);
+    enemies = enemies.filter(e=>e!==target);
+
+    console.log("Killed:", target.name);
+
+    // respawn enemy
+    setTimeout(()=>{
+      spawnEnemy(
+        Math.random()*10-5,
+        1,
+        "Bot_" + Math.floor(Math.random()*999)
+      );
+    },2000);
+  }
+}
+
+// shoot button
+document.getElementById("shootBtn").onclick = shoot;
+
+// ---------------- SIMPLE AI (ENEMY ATTACK) ----------------
+function enemyAI(){
+  enemies.forEach(e=>{
+    let dist = e.position.distanceTo(camera.position);
+
+    if(dist < 5){
+      // enemy attacks player
+      console.log(e.name + " is shooting you!");
+    }
+  });
+}
+
+// ---------------- MOBILE JOYSTICK ----------------
+let joy = document.getElementById("joystick");
+
+joy.addEventListener("touchmove",(e)=>{
+  let t = e.touches[0];
+
+  camera.position.x += (t.clientX - window.innerWidth/2) * 0.0001;
+  camera.position.z += (t.clientY - window.innerHeight/2) * 0.0001;
+});
+
+// ---------------- LOOP ----------------
+function animate(){
+  requestAnimationFrame(animate);
+
+  move();
+  enemyAI();
+
+  renderer.render(scene,camera);
+}
+
+animate();
+
+</script>
+
+</body>
+</html>
